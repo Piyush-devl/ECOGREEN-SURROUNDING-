@@ -1,0 +1,451 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ultra Realistic Earth | ECOGREEN</title>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  background:#01050b;
+  color:white;
+  font-family:Arial,sans-serif;
+  overflow:hidden;
+}
+#earth{height:100vh;width:100%;display:block}
+header{
+  position:absolute;top:0;left:0;width:100%;
+  padding:20px;display:flex;
+  justify-content:space-between;align-items:center;
+  z-index:5;
+}
+.brand{color:#50ff9b;font-weight:bold;font-size:20px}
+a{color:#8dffbd;text-decoration:none}
+.panel{
+  position:absolute;bottom:25px;left:50%;
+  transform:translateX(-50%);
+  text-align:center;width:95%;z-index:5;
+}
+h1{color:#64ffa7;font-size:clamp(23px,5vw,40px)}
+p{color:#c5d9d1;font-size:13px;margin:9px}
+.controls{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+button{
+  padding:11px 15px;border-radius:9px;
+  border:1px solid #35e98b;background:#063b28;
+  color:white;font-weight:bold;
+}
+button:active{background:#087d49}
+#loading{
+  position:absolute;top:50%;left:50%;
+  transform:translate(-50%,-50%);
+  color:#67ffab;text-align:center;
+  z-index:3;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="brand">🌱 ECOGREEN</div>
+  <a href="../index.html">← Home</a>
+</header>
+
+<div id="loading">Loading High Detail Earth...</div>
+<div id="earth"></div>
+
+  
+<div id="energyInfo" style="
+display:none;
+position:absolute;
+top:85px;
+right:18px;
+width:min(340px,calc(100% - 36px));
+padding:20px;
+border:1px solid #32ff91;
+border-radius:18px;
+background:rgba(2,24,16,.94);
+color:white;
+z-index:10;
+box-shadow:0 0 30px #00ff6940;
+">
+<button id="closeInfo" style="float:right">✕</button>
+<div id="energyIcon" style="font-size:35px"></div>
+<h2 id="energyTitle" style="color:#57ff9b;margin:12px 0"></h2>
+<p id="energyDescription"></p>
+<hr style="border-color:#276b49;margin:15px 0">
+<h3 style="color:#70ffad">How it works</h3>
+<p id="energyWorking"></p>
+<h3 style="color:#70ffad;margin-top:12px">Environmental Benefits</h3>
+<p id="energyBenefits"></p>
+<p id="energyFact" style="color:#b4ffcd;margin-top:12px"></p>
+</div>
+
+<div class="panel">
+  <h1>PLANET EARTH</h1>
+  <p>Ultra Detailed 3D Planetary Experience</p>
+  <div class="controls">
+    <button id="rotation">Pause Rotation</button>
+    <button id="zoomIn">Zoom +</button>
+    <button id="zoomOut">Zoom −</button>
+    <button id="reset">Reset View</button>
+  </div>
+  <p>Drag to rotate • Scroll to zoom • Touch supported</p>
+</div>
+
+<script type="importmap">
+{
+ "imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+ }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+
+const container=document.getElementById('earth');
+
+const scene=new THREE.Scene();
+
+const camera=new THREE.PerspectiveCamera(
+  42,innerWidth/innerHeight,0.1,1000
+);
+camera.position.set(0,0,3.25);
+
+const renderer=new THREE.WebGLRenderer({
+  antialias:true,
+  alpha:true
+});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.15;
+container.appendChild(renderer.domElement);
+
+// Interactive camera
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true;
+controls.dampingFactor=0.045;
+controls.enablePan=false;
+controls.minDistance=1.65;
+controls.maxDistance=8;
+controls.autoRotate=true;
+controls.autoRotateSpeed=0.45;
+
+// Space stars
+const starGeo=new THREE.BufferGeometry();
+const starPositions=[];
+
+for(let i=0;i<3500;i++){
+  starPositions.push(
+    (Math.random()-.5)*180,
+    (Math.random()-.5)*180,
+    (Math.random()-.5)*180
+  );
+}
+starGeo.setAttribute(
+ 'position',
+ new THREE.Float32BufferAttribute(starPositions,3)
+);
+
+const starField=new THREE.Points(
+ starGeo,
+ new THREE.PointsMaterial({
+  color:0xffffff,size:0.11,
+  transparent:true,opacity:0.85
+ })
+);
+scene.add(starField);
+
+// Lighting
+scene.add(new THREE.AmbientLight(0x8295aa,0.7));
+
+const sunlight=new THREE.DirectionalLight(0xffffff,3.2);
+sunlight.position.set(5,3,5);
+scene.add(sunlight);
+
+// Earth group
+const earthGroup=new THREE.Group();
+scene.add(earthGroup);
+
+const loader=new THREE.TextureLoader();
+loader.setCrossOrigin('anonymous');
+
+function loadTexture(path){
+ return new Promise((resolve,reject)=>{
+  loader.load(path,resolve,undefined,reject);
+ });
+}
+
+const baseURL='https://threejs.org/examples/textures/planets/';
+
+async function createEarth(){
+
+ try{
+  const [surface,normal,specular,cloudMap]=await Promise.all([
+   loadTexture(baseURL+'earth_atmos_2048.jpg'),
+   loadTexture(baseURL+'earth_normal_2048.jpg'),
+   loadTexture(baseURL+'earth_specular_2048.jpg'),
+   loadTexture(baseURL+'earth_clouds_1024.png')
+  ]);
+
+  surface.colorSpace=THREE.SRGBColorSpace;
+  cloudMap.colorSpace=THREE.SRGBColorSpace;
+
+  // Detailed surface with terrain relief
+  const earth=new THREE.Mesh(
+   new THREE.SphereGeometry(1,128,128),
+   new THREE.MeshPhongMaterial({
+    map:surface,
+    normalMap:normal,
+    normalScale:new THREE.Vector2(0.65,0.65),
+    specularMap:specular,
+    specular:new THREE.Color(0x526b85),
+    shininess:18
+   })
+  );
+  earthGroup.add(earth);
+
+  // Realistic cloud layer
+  const clouds=new THREE.Mesh(
+   new THREE.SphereGeometry(1.009,128,128),
+   new THREE.MeshPhongMaterial({
+    map:cloudMap,
+    transparent:true,
+    opacity:0.52,
+    depthWrite:false
+   })
+  );
+  earthGroup.add(clouds);
+
+  // Atmospheric Fresnel glow
+  const atmosphere=new THREE.Mesh(
+   new THREE.SphereGeometry(1.055,128,128),
+   new THREE.ShaderMaterial({
+    vertexShader:`
+     varying vec3 vNormal;
+     varying vec3 vView;
+     void main(){
+      vNormal=normalize(normalMatrix*normal);
+      vec4 mv=modelViewMatrix*vec4(position,1.0);
+      vView=normalize(-mv.xyz);
+      gl_Position=projectionMatrix*mv;
+     }
+    `,
+    fragmentShader:`
+     varying vec3 vNormal;
+     varying vec3 vView;
+     void main(){
+      float intensity=pow(
+       0.72-dot(vNormal,vView),3.0
+      );
+      gl_FragColor=vec4(
+       0.05,0.75,0.95,
+       clamp(intensity*1.35,0.0,0.85)
+      );
+     }
+    `,
+    blending:THREE.AdditiveBlending,
+    side:THREE.BackSide,
+    transparent:true,
+    depthWrite:false
+   })
+  );
+  earthGroup.add(atmosphere);
+
+
+const energyTypes = [
+ {
+  name:"Solar Energy",
+  icon:"☀️",
+  color:0xffcf45,
+  lat:28,lon:77,
+  description:"Solar energy uses sunlight to produce clean electricity and heat.",
+  working:"Photovoltaic solar panels convert sunlight directly into electricity.",
+  benefits:"No direct air pollution during operation and reduced dependence on fossil fuels.",
+  fact:"Solar power can be installed on rooftops and large solar farms."
+ },
+ {
+  name:"Wind Energy",
+  icon:"🌬️",
+  color:0x43dcff,
+  lat:35,lon:139,
+  description:"Wind energy converts moving air into useful electrical power.",
+  working:"Wind turns turbine blades, which drive a generator.",
+  benefits:"Low operational emissions and renewable electricity generation.",
+  fact:"Wind farms can be installed on land and offshore."
+ },
+ {
+  name:"Hydropower",
+  icon:"💧",
+  color:0x38aaff,
+  lat:-10,lon:-55,
+  description:"Hydropower generates electricity using moving water.",
+  working:"Flowing water turns turbines connected to electrical generators.",
+  benefits:"Can provide controllable electricity and support grid flexibility.",
+  fact:"Hydropower is one of the oldest large-scale renewable electricity technologies."
+ },
+ {
+  name:"Geothermal Energy",
+  icon:"🌋",
+  color:0xff8844,
+  lat:0,lon:30,
+  description:"Geothermal energy uses heat from beneath Earth's surface.",
+  working:"Underground heat can produce steam or hot fluid to drive turbines.",
+  benefits:"Can provide steady energy where suitable geothermal resources exist.",
+  fact:"Some geothermal systems also provide direct heating."
+ },
+ {
+  name:"Biomass Energy",
+  icon:"🌿",
+  color:0x73ff72,
+  lat:20,lon:78,
+  description:"Biomass energy comes from organic material and waste.",
+  working:"Suitable organic matter can be processed into heat, biogas or biofuels.",
+  benefits:"Can make productive use of some agricultural and organic waste.",
+  fact:"Its climate impact depends on sustainable sourcing and production."
+ },
+ {
+  name:"Ocean Energy",
+  icon:"🌊",
+  color:0x5d9dff,
+  lat:-20,lon:150,
+  description:"Ocean energy uses tides, waves and marine currents.",
+  working:"Special devices convert water movement into mechanical or electrical energy.",
+  benefits:"Offers renewable energy potential in suitable coastal locations.",
+  fact:"Many ocean energy technologies are still developing."
+ }
+];
+
+function addEnergyMarker(item){
+
+ const phi=(90-item.lat)*Math.PI/180;
+ const theta=(item.lon+180)*Math.PI/180;
+ const r=1.025;
+
+ const pos=new THREE.Vector3(
+  -r*Math.sin(phi)*Math.cos(theta),
+  r*Math.cos(phi),
+  r*Math.sin(phi)*Math.sin(theta)
+ );
+
+ const marker=new THREE.Mesh(
+  new THREE.SphereGeometry(.018,20,20),
+  new THREE.MeshBasicMaterial({color:item.color})
+ );
+
+ marker.position.copy(pos);
+ marker.userData.energy=item;
+
+ earthGroup.add(marker);
+
+ const glow=new THREE.Mesh(
+  new THREE.SphereGeometry(.035,20,20),
+  new THREE.MeshBasicMaterial({
+   color:item.color,
+   transparent:true,
+   opacity:.22
+  })
+ );
+
+ glow.position.copy(pos);
+ earthGroup.add(glow);
+}
+
+energyTypes.forEach(addEnergyMarker);
+document.getElementById('loading').style.display='none';
+
+ }catch(error){
+  document.getElementById('loading').textContent=
+   'Earth textures could not load. Please check your internet connection.';
+  console.error(error);
+ }
+}
+
+createEarth();
+
+// Rotation
+  
+// Green Energy Marker Click Interaction
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+
+document.getElementById('earth').addEventListener('click', (event) => {
+  const rect = renderer.domElement.getBoundingClientRect();
+
+  pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+  pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+  raycaster.setFromCamera(pointer, camera);
+
+  const markers = earthGroup.children.filter(
+    obj => obj.userData.energy
+  );
+
+  const hits = raycaster.intersectObjects(markers);
+
+  if (!hits.length) return;
+
+  const item = hits[0].object.userData.energy;
+
+  document.getElementById('energyIcon').textContent = item.icon;
+  document.getElementById('energyTitle').textContent = item.name;
+  document.getElementById('energyDescription').textContent = item.description;
+  document.getElementById('energyWorking').textContent = item.working;
+  document.getElementById('energyBenefits').textContent = item.benefits;
+  document.getElementById('energyFact').textContent = '🌍 ' + item.fact;
+
+  document.getElementById('energyInfo').style.display = 'block';
+});
+
+document.getElementById('closeInfo').onclick = () => {
+  document.getElementById('energyInfo').style.display = 'none';
+};
+
+let rotating=true;
+
+document.getElementById('rotation').onclick=()=>{
+ rotating=!rotating;
+ controls.autoRotate=rotating;
+ document.getElementById('rotation').textContent=
+  rotating?'Pause Rotation':'Start Rotation';
+};
+
+document.getElementById('zoomIn').onclick=()=>{
+ camera.position.multiplyScalar(0.85);
+};
+
+document.getElementById('zoomOut').onclick=()=>{
+ camera.position.multiplyScalar(1.15);
+};
+
+document.getElementById('reset').onclick=()=>{
+ camera.position.set(0,0,3.25);
+ controls.target.set(0,0,0);
+ controls.update();
+};
+
+function animate(){
+ requestAnimationFrame(animate);
+ controls.update();
+ starField.rotation.y+=0.000025;
+ renderer.render(scene,camera);
+}
+animate();
+
+window.addEventListener('resize',()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+});
+</script>
+
+</body>
+</html>
